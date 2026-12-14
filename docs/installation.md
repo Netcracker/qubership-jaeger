@@ -939,7 +939,7 @@ Example of all parameters:
 
 ```yaml
 readinessProbe:
-  image: "ghcr.io/netcracker/jaeger-readiness-probe:main"
+  image: "ghcr.io/netcracker/jaeger-readiness-probe:0.29.0"
   imagePullPolicy: IfNotPresent
   args:
     - "-namespace=tracing"
@@ -1748,7 +1748,7 @@ Examples:
 ```yaml
 integrationTests:
   install: true
-  image: "ghcr.io/netcracker/jaeger-integration-tests:main"
+  image: "ghcr.io/netcracker/jaeger-integration-tests:0.29.0"
   tags: "smokeORha"
   linkForGenerator: "https://jaeger-collector-host"
   generateCount: 10

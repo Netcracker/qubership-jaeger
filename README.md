@@ -100,7 +100,7 @@ helm upgrade --install jaeger-tests qubership-jaeger/qubership-jaeger \
 integrationTests:
   install: true
   tags: smokeORha
-  image: ghcr.io/netcracker/jaeger-integration-tests:main
+  image: ghcr.io/netcracker/jaeger-integration-tests:0.29.0
 EOF
 ```
 

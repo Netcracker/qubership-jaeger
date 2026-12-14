@@ -385,6 +385,7 @@ Image can be found from:
   {{- if .Values.collector.image -}}
     {{- printf "%s" .Values.collector.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger */ -}}
     {{- print "jaegertracing/jaeger:2.13.0" -}}
   {{- end -}}
 {{- end -}}
@@ -398,6 +399,7 @@ Image can be found from:
   {{- if .Values.query.image -}}
     {{- printf "%s" .Values.query.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger */ -}}
     {{- print "jaegertracing/jaeger:2.13.0" -}}
   {{- end -}}
 {{- end -}}
@@ -464,6 +466,7 @@ Image can be found from:
   {{- if .Values.proxy.image -}}
     {{- printf "%s" .Values.proxy.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=envoyproxy/envoy */ -}}
     {{- print "envoyproxy/envoy:v1.35.2" -}}
   {{- end -}}
 {{- end -}}
@@ -533,6 +536,7 @@ Image can be found from:
   {{- if .Values.hotrod.image -}}
     {{- printf "%s" .Values.hotrod.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=jaegertracing/example-hotrod */ -}}
     {{- print "jaegertracing/example-hotrod:1.76.0" -}}
   {{- end -}}
 {{- end -}}
@@ -546,6 +550,7 @@ Image can be found from:
   {{- if .Values.elasticsearch.indexCleaner.image -}}
     {{- printf "%s" .Values.elasticsearch.indexCleaner.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger-es-index-cleaner */ -}}
     {{- print "jaegertracing/jaeger-es-index-cleaner:1.76.0" -}}
   {{- end -}}
 {{- end -}}
@@ -559,6 +564,7 @@ Image can be found from:
   {{- if .Values.elasticsearch.rollover.image -}}
     {{- printf "%s" .Values.elasticsearch.rollover.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger-es-rollover */ -}}
     {{- print "jaegertracing/jaeger-es-rollover:1.76.0" -}}
   {{- end -}}
 {{- end -}}
@@ -572,7 +578,8 @@ Image can be found from:
   {{- if .Values.integrationTests.image -}}
     {{- printf "%s" .Values.integrationTests.image -}}
   {{- else -}}
-    {{- print "ghcr.io/netcracker/jaeger-integration-tests:main" -}}
+    {{- /* # renovate: datasource=docker depName=ghcr.io/netcracker/jaeger-integration-tests */ -}}
+    {{- print "ghcr.io/netcracker/jaeger-integration-tests:0.29.0" -}}
   {{- end -}}
 {{- end -}}
 
@@ -602,6 +609,7 @@ Find a Deployment Status Provisioner image in various places.
   {{- if .Values.statusProvisioner.image -}}
     {{- printf "%s" .Values.statusProvisioner.image -}}
   {{- else -}}
+    {{- /* # renovate: datasource=docker depName=ghcr.io/netcracker/qubership-deployment-status-provisioner */ -}}
     {{- print "ghcr.io/netcracker/qubership-deployment-status-provisioner:0.2.4" -}}
   {{- end -}}
 {{- end -}}
@@ -613,7 +621,8 @@ Find a readiness-probe image in various places.
   {{- if .Values.readinessProbe.image -}}
     {{- printf "%s" .Values.readinessProbe.image -}}
   {{- else -}}
-    {{- print "ghcr.io/netcracker/jaeger-readiness-probe:main" -}}
+    {{- /* # renovate: datasource=docker depName=ghcr.io/netcracker/jaeger-readiness-probe */ -}}
+    {{- print "ghcr.io/netcracker/jaeger-readiness-probe:0.29.0" -}}
   {{- end -}}
 {{- end -}}
 

@@ -6,7 +6,8 @@
     "github>Netcracker/renovate-config:github-actions",
     "github>Netcracker/renovate-config:go",
     "github>Netcracker/renovate-config:netcracker-dependencies",
-    "github>Netcracker/renovate-config:go-catch-all"
+    "github>Netcracker/renovate-config:go-catch-all",
+    "github>Netcracker/renovate-config:annotated-versions"
   ],
   "prConcurrentLimit": 20,
   "packageRules": [
@@ -21,6 +22,20 @@
         "!index.docker.io/library/golang",
         "!registry-1.docker.io/library/golang"
       ]
+    },
+    {
+      "description": "Update Jaeger images in the Helm chart together",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["jaegertracing/**"],
+      "groupName": "jaeger-images"
+    },
+    {
+      "description": "Leave Helm chart image updates for review: the integration tests are not a required check",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["charts/**"],
+      "automerge": false
     }
   ]
 }
