@@ -28,7 +28,16 @@
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["docker"],
       "matchPackageNames": ["jaegertracing/**"],
-      "groupName": "jaeger-images"
+      "groupName": "jaeger-images",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Keep Netcracker chart images apart from Dockerfile updates, which can automerge",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["charts/**"],
+      "matchPackageNames": ["ghcr.io/netcracker/**"],
+      "groupName": "netcracker-chart-images"
     },
     {
       "description": "Leave Helm chart image updates for review: the integration tests are not a required check",

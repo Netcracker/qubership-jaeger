@@ -1931,6 +1931,20 @@ collector:
   install: true
 ```
 
+### Upgrade
+
+#### Preloaded images
+
+Chart releases up to 0.29.0 use the `main` tag for the default `jaeger-readiness-probe` and `jaeger-integration-tests`
+images. Later releases use a release tag, such as `0.29.0`, which can change with each chart release.
+
+If you set `imagePullPolicy: Never`, the new pods cannot start on nodes that do not have the new images. Before you
+upgrade, do one of the following:
+
+* Preload the new images on every node that can run Jaeger pods.
+* Set `readinessProbe.image` and, if `integrationTests.install` is `true`, `integrationTests.image` to the exact image
+  references that the nodes already have.
+
 ## Post Deploy Checks
 
 There are some options to check after deploy that Jaeger deployed and working correctly.
