@@ -1945,6 +1945,17 @@ upgrade, do one of the following:
 * Set `readinessProbe.image` and, if `integrationTests.install` is `true`, `integrationTests.image` to the exact image
   references that the nodes already have.
 
+#### Cassandra query timeout
+
+The `0.29.0` readiness probe applies `-timeout` to each Cassandra test query as well as to the connection. The
+`main` image used by earlier chart releases let the query run for up to 11 seconds, the Cassandra driver default. With
+the default `-timeout=5`, a test query that takes longer than 5 seconds fails. After `-errors` failed attempts, the
+collector and query pods become unready, and their liveness probes can restart the Jaeger containers.
+
+If your Cassandra cluster can take longer than 5 seconds to answer the test query, set `-timeout=11` in
+`readinessProbe.args`. This also raises the connection timeout to 11 seconds. The `args` list replaces the default
+arguments, so list every argument that the probe needs, as in the [Readiness probe](#readiness-probe) example.
+
 ## Post Deploy Checks
 
 There are some options to check after deploy that Jaeger deployed and working correctly.
