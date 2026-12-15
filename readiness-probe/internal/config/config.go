@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"time"
 )
@@ -13,6 +14,12 @@ const (
 	StorageCassandra  = "cassandra"
 	StorageOpenSearch = "opensearch"
 )
+
+// CassandraRequestTimeout is the default request timeout of the Cassandra driver.
+const CassandraRequestTimeout = 11 * time.Second
+
+// maxSeconds is the largest number of seconds that a time.Duration can hold.
+const maxSeconds = int64(math.MaxInt64 / int64(time.Second))
 
 // TLS holds the settings for the TLS connection to the storage.
 type TLS struct {
@@ -40,8 +47,10 @@ type Config struct {
 	// MaxRetries is the number of non-200 responses from OpenSearch that make up one failed attempt.
 	// A check reports OpenSearch as unhealthy after MaxErrors*MaxRetries such responses.
 	MaxRetries int
-	// Timeout limits a single attempt. Zero means no limit.
+	// Timeout limits the Cassandra connection and one OpenSearch attempt. Zero means no limit.
 	Timeout time.Duration
+	// QueryTimeout limits one Cassandra test query. Zero means that Timeout limits the query instead, as in 0.29.0.
+	QueryTimeout time.Duration
 	// RetryDelay is the pause between two attempts of one check.
 	RetryDelay time.Duration
 
@@ -60,7 +69,7 @@ type Config struct {
 // It writes the usage and parse errors to output.
 func Parse(args []string, output io.Writer) (*Config, error) {
 	cfg := &Config{}
-	var shutdownTimeout, timeout, retryDelay int
+	var shutdownTimeout, timeout, queryTimeout, retryDelay int
 
 	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
 	fs.SetOutput(output)
@@ -76,7 +85,7 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 
 	fs.IntVar(&cfg.MaxErrors, "errors", 3, "The number of failed attempts allowed in one check")
 	fs.IntVar(&cfg.MaxRetries, "retries", 3, "The number of non-200 OpenSearch responses that count as one failed attempt")
-	fs.IntVar(&timeout, "timeout", 5, "The number of seconds after which one attempt fails, 0 for no limit")
+	fs.IntVar(&timeout, "timeout", 5, "The number of seconds to connect to Cassandra or to wait for one OpenSearch attempt, 0 for no limit")
 	fs.IntVar(&retryDelay, "retryDelay", 5, "The number of seconds between two attempts of one check")
 
 	fs.BoolVar(&cfg.TLS.Enabled, "tlsEnabled", false, "Enable TLS for the connection to the storage")
@@ -93,15 +102,33 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 	fs.StringVar(&cfg.Keyspace, "keyspace", "jaeger", "Keyspace for the Cassandra database")
 	fs.StringVar(&cfg.Datacenter, "datacenter", "datacenter1", "Datacenter for the Cassandra database")
 	fs.StringVar(&cfg.TestTable, "testtable", "service_names", "Table name for getting test data from the Cassandra database")
+	fs.IntVar(&queryTimeout, "queryTimeout", 0, "The number of seconds after which one Cassandra test query fails, 0 to use -timeout")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
 
 	cfg.Storage = strings.ToLower(cfg.Storage)
-	cfg.ShutdownTimeout = time.Duration(shutdownTimeout) * time.Second
-	cfg.Timeout = time.Duration(timeout) * time.Second
-	cfg.RetryDelay = time.Duration(retryDelay) * time.Second
+	durations := []struct {
+		name    string
+		seconds int
+		target  *time.Duration
+	}{
+		{"shutdownTimeout", shutdownTimeout, &cfg.ShutdownTimeout},
+		{"timeout", timeout, &cfg.Timeout},
+		{"queryTimeout", queryTimeout, &cfg.QueryTimeout},
+		{"retryDelay", retryDelay, &cfg.RetryDelay},
+	}
+	for _, d := range durations {
+		// Check the seconds before the conversion: a large value overflows time.Duration and can turn positive.
+		if d.seconds < 0 {
+			return nil, fmt.Errorf("the argument -%s must not be negative", d.name)
+		}
+		if int64(d.seconds) > maxSeconds {
+			return nil, fmt.Errorf("the argument -%s must be at most %d", d.name, maxSeconds)
+		}
+		*d.target = time.Duration(d.seconds) * time.Second
+	}
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -121,9 +148,6 @@ func (c *Config) validate() error {
 	}
 	if c.TLS.Enabled && !c.TLS.InsecureSkipVerify && (c.TLS.CAFile == "" || c.TLS.CertFile == "" || c.TLS.KeyFile == "") {
 		return errors.New("missing one of the required arguments -caPath, -crtPath, -keyPath")
-	}
-	if c.ShutdownTimeout < 0 || c.Timeout < 0 || c.RetryDelay < 0 {
-		return errors.New("the arguments -shutdownTimeout, -timeout, and -retryDelay must not be negative")
 	}
 	return nil
 }

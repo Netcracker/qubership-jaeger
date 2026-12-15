@@ -19,12 +19,13 @@ type fakeExecutor struct {
 	calls       int
 	stmt        string
 	hasDeadline bool
+	deadline    time.Time
 }
 
 func (f *fakeExecutor) Exec(ctx context.Context, stmt string) error {
 	f.calls++
 	f.stmt = stmt
-	_, f.hasDeadline = ctx.Deadline()
+	f.deadline, f.hasDeadline = ctx.Deadline()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -38,14 +39,15 @@ func (f *fakeExecutor) Exec(ctx context.Context, stmt string) error {
 
 func cassandraTestConfig() *config.Config {
 	return &config.Config{
-		Host:       "cassandra.svc",
-		Port:       9042,
-		Keyspace:   "jaeger",
-		TestTable:  "service_names",
-		Datacenter: "dc1",
-		MaxErrors:  3,
-		Timeout:    time.Second,
-		RetryDelay: time.Millisecond,
+		Host:         "cassandra.svc",
+		Port:         9042,
+		Keyspace:     "jaeger",
+		TestTable:    "service_names",
+		Datacenter:   "dc1",
+		MaxErrors:    3,
+		Timeout:      time.Second,
+		QueryTimeout: time.Second,
+		RetryDelay:   time.Millisecond,
 	}
 }
 
@@ -71,6 +73,7 @@ func TestCassandraCheckSucceedsOnFirstAttempt(t *testing.T) {
 func TestCassandraCheckWithoutTimeout(t *testing.T) {
 	cfg := cassandraTestConfig()
 	cfg.Timeout = 0
+	cfg.QueryTimeout = 0
 	executor := &fakeExecutor{}
 	probe := newCassandraProbe(executor, cfg)
 
@@ -82,6 +85,40 @@ func TestCassandraCheckWithoutTimeout(t *testing.T) {
 	}
 	if executor.hasDeadline {
 		t.Error("expected the query context to have no deadline")
+	}
+}
+
+// -queryTimeout sets the query deadline. Without it, -timeout does, as in 0.29.0.
+func TestCassandraQueryDeadline(t *testing.T) {
+	tests := []struct {
+		name         string
+		timeout      time.Duration
+		queryTimeout time.Duration
+	}{
+		{"query timeout overrides a short timeout", time.Second, time.Hour},
+		{"query timeout overrides a long timeout", 2 * time.Hour, time.Hour},
+		{"timeout without a query timeout", time.Hour, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := cassandraTestConfig()
+			cfg.Timeout = tt.timeout
+			cfg.QueryTimeout = tt.queryTimeout
+			executor := &fakeExecutor{}
+			probe := newCassandraProbe(executor, cfg)
+
+			before := time.Now()
+			if !probe.Check(context.Background()) {
+				t.Fatal("expected a healthy result")
+			}
+			after := time.Now()
+			if !executor.hasDeadline {
+				t.Fatal("expected the query context to have a deadline")
+			}
+			if executor.deadline.Before(before.Add(time.Hour)) || executor.deadline.After(after.Add(time.Hour)) {
+				t.Errorf("expected the query deadline one hour after the call, got %s", executor.deadline.Sub(before))
+			}
+		})
 	}
 }
 
@@ -181,6 +218,34 @@ func TestNewCassandraClusterWithVerifiedTLS(t *testing.T) {
 	auth, ok := cluster.Authenticator.(gocql.PasswordAuthenticator)
 	if !ok || auth.Username != "user" || auth.Password != "pass" {
 		t.Errorf("unexpected authenticator: %+v", cluster.Authenticator)
+	}
+}
+
+// The driver timer also limits session setup, so it stays at the 11-second default for a short -queryTimeout
+// and grows with a longer one. -timeout keeps limiting the connection.
+func TestNewCassandraClusterUsesQueryTimeout(t *testing.T) {
+	tests := []struct {
+		queryTimeout time.Duration
+		want         time.Duration
+	}{
+		{0, 11 * time.Second},
+		{time.Second, 11 * time.Second},
+		{11 * time.Second, 11 * time.Second},
+		{20 * time.Second, 20 * time.Second},
+	}
+	for _, tt := range tests {
+		cfg := cassandraTestConfig()
+		cfg.Timeout = 3 * time.Second
+		cfg.QueryTimeout = tt.queryTimeout
+
+		cluster := newCassandraCluster(cfg, Credentials{})
+
+		if cluster.Timeout != tt.want {
+			t.Errorf("-queryTimeout=%s: expected request timeout %s, got %s", tt.queryTimeout, tt.want, cluster.Timeout)
+		}
+		if cluster.ConnectTimeout != 3*time.Second {
+			t.Errorf("expected connect timeout 3s, got %s", cluster.ConnectTimeout)
+		}
 	}
 }
 
