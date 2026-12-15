@@ -19,12 +19,13 @@ type fakeExecutor struct {
 	calls       int
 	stmt        string
 	hasDeadline bool
+	deadline    time.Time
 }
 
 func (f *fakeExecutor) Exec(ctx context.Context, stmt string) error {
 	f.calls++
 	f.stmt = stmt
-	_, f.hasDeadline = ctx.Deadline()
+	f.deadline, f.hasDeadline = ctx.Deadline()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -38,14 +39,15 @@ func (f *fakeExecutor) Exec(ctx context.Context, stmt string) error {
 
 func cassandraTestConfig() *config.Config {
 	return &config.Config{
-		Host:       "cassandra.svc",
-		Port:       9042,
-		Keyspace:   "jaeger",
-		TestTable:  "service_names",
-		Datacenter: "dc1",
-		MaxErrors:  3,
-		Timeout:    time.Second,
-		RetryDelay: time.Millisecond,
+		Host:         "cassandra.svc",
+		Port:         9042,
+		Keyspace:     "jaeger",
+		TestTable:    "service_names",
+		Datacenter:   "dc1",
+		MaxErrors:    3,
+		Timeout:      time.Second,
+		QueryTimeout: time.Second,
+		RetryDelay:   time.Millisecond,
 	}
 }
 
@@ -70,7 +72,7 @@ func TestCassandraCheckSucceedsOnFirstAttempt(t *testing.T) {
 // A zero timeout must not turn into a deadline that has already expired.
 func TestCassandraCheckWithoutTimeout(t *testing.T) {
 	cfg := cassandraTestConfig()
-	cfg.Timeout = 0
+	cfg.QueryTimeout = 0
 	executor := &fakeExecutor{}
 	probe := newCassandraProbe(executor, cfg)
 
@@ -82,6 +84,25 @@ func TestCassandraCheckWithoutTimeout(t *testing.T) {
 	}
 	if executor.hasDeadline {
 		t.Error("expected the query context to have no deadline")
+	}
+}
+
+// -timeout limits only the connection, so a short -timeout must not cut the query short.
+func TestCassandraQueryDeadlineUsesQueryTimeout(t *testing.T) {
+	cfg := cassandraTestConfig()
+	cfg.Timeout = time.Second
+	cfg.QueryTimeout = time.Hour
+	executor := &fakeExecutor{}
+	probe := newCassandraProbe(executor, cfg)
+
+	if !probe.Check(context.Background()) {
+		t.Fatal("expected a healthy result")
+	}
+	if !executor.hasDeadline {
+		t.Fatal("expected the query context to have a deadline")
+	}
+	if remaining := time.Until(executor.deadline); remaining < time.Minute {
+		t.Errorf("expected the query deadline to follow QueryTimeout, got %s left", remaining)
 	}
 }
 

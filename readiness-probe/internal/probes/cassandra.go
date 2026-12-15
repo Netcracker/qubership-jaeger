@@ -52,7 +52,7 @@ func newCassandraProbe(executor queryExecutor, cfg *config.Config) *CassandraPro
 		executor:    executor,
 		stmt:        fmt.Sprintf("SELECT * FROM %s.%s limit 1;", cfg.Keyspace, cfg.TestTable),
 		maxAttempts: cfg.MaxErrors,
-		timeout:     cfg.Timeout,
+		timeout:     cfg.QueryTimeout,
 		retryDelay:  cfg.RetryDelay,
 	}
 }

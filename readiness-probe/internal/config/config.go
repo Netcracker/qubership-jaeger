@@ -40,8 +40,11 @@ type Config struct {
 	// MaxRetries is the number of non-200 responses from OpenSearch that make up one failed attempt.
 	// A check reports OpenSearch as unhealthy after MaxErrors*MaxRetries such responses.
 	MaxRetries int
-	// Timeout limits a single attempt. Zero means no limit.
+	// Timeout limits the Cassandra connection and one OpenSearch attempt. Zero means no limit.
 	Timeout time.Duration
+	// QueryTimeout limits one Cassandra test query. Zero means no limit.
+	// The default matches the request timeout of the Cassandra driver.
+	QueryTimeout time.Duration
 	// RetryDelay is the pause between two attempts of one check.
 	RetryDelay time.Duration
 
@@ -60,7 +63,7 @@ type Config struct {
 // It writes the usage and parse errors to output.
 func Parse(args []string, output io.Writer) (*Config, error) {
 	cfg := &Config{}
-	var shutdownTimeout, timeout, retryDelay int
+	var shutdownTimeout, timeout, queryTimeout, retryDelay int
 
 	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
 	fs.SetOutput(output)
@@ -76,7 +79,7 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 
 	fs.IntVar(&cfg.MaxErrors, "errors", 3, "The number of failed attempts allowed in one check")
 	fs.IntVar(&cfg.MaxRetries, "retries", 3, "The number of non-200 OpenSearch responses that count as one failed attempt")
-	fs.IntVar(&timeout, "timeout", 5, "The number of seconds after which one attempt fails, 0 for no limit")
+	fs.IntVar(&timeout, "timeout", 5, "The number of seconds to connect to Cassandra or to wait for one OpenSearch attempt, 0 for no limit")
 	fs.IntVar(&retryDelay, "retryDelay", 5, "The number of seconds between two attempts of one check")
 
 	fs.BoolVar(&cfg.TLS.Enabled, "tlsEnabled", false, "Enable TLS for the connection to the storage")
@@ -93,6 +96,7 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 	fs.StringVar(&cfg.Keyspace, "keyspace", "jaeger", "Keyspace for the Cassandra database")
 	fs.StringVar(&cfg.Datacenter, "datacenter", "datacenter1", "Datacenter for the Cassandra database")
 	fs.StringVar(&cfg.TestTable, "testtable", "service_names", "Table name for getting test data from the Cassandra database")
+	fs.IntVar(&queryTimeout, "queryTimeout", 11, "The number of seconds after which one Cassandra test query fails, 0 for no limit")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -101,6 +105,7 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 	cfg.Storage = strings.ToLower(cfg.Storage)
 	cfg.ShutdownTimeout = time.Duration(shutdownTimeout) * time.Second
 	cfg.Timeout = time.Duration(timeout) * time.Second
+	cfg.QueryTimeout = time.Duration(queryTimeout) * time.Second
 	cfg.RetryDelay = time.Duration(retryDelay) * time.Second
 
 	if err := cfg.validate(); err != nil {
@@ -122,8 +127,8 @@ func (c *Config) validate() error {
 	if c.TLS.Enabled && !c.TLS.InsecureSkipVerify && (c.TLS.CAFile == "" || c.TLS.CertFile == "" || c.TLS.KeyFile == "") {
 		return errors.New("missing one of the required arguments -caPath, -crtPath, -keyPath")
 	}
-	if c.ShutdownTimeout < 0 || c.Timeout < 0 || c.RetryDelay < 0 {
-		return errors.New("the arguments -shutdownTimeout, -timeout, and -retryDelay must not be negative")
+	if c.ShutdownTimeout < 0 || c.Timeout < 0 || c.QueryTimeout < 0 || c.RetryDelay < 0 {
+		return errors.New("the arguments -shutdownTimeout, -timeout, -queryTimeout, and -retryDelay must not be negative")
 	}
 	return nil
 }

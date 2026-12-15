@@ -23,6 +23,7 @@ func TestParseAppliesDefaults(t *testing.T) {
 		MaxErrors:       3,
 		MaxRetries:      3,
 		Timeout:         5 * time.Second,
+		QueryTimeout:    11 * time.Second,
 		RetryDelay:      5 * time.Second,
 		Namespace:       "tracing",
 		AuthSecretName:  "jaeger-cassandra",
@@ -53,6 +54,7 @@ func TestParseAcceptsChartArguments(t *testing.T) {
 		"-errors=5",
 		"-retries=4",
 		"-timeout=7",
+		"-queryTimeout=12",
 		"-retryDelay=2",
 		"-shutdownTimeout=9",
 		"-servicePort=8081",
@@ -70,6 +72,7 @@ func TestParseAcceptsChartArguments(t *testing.T) {
 		MaxErrors:       5,
 		MaxRetries:      4,
 		Timeout:         7 * time.Second,
+		QueryTimeout:    12 * time.Second,
 		RetryDelay:      2 * time.Second,
 		TLS: TLS{
 			Enabled:  true,
@@ -119,6 +122,7 @@ func TestParseRejectsInvalidArguments(t *testing.T) {
 		{"unsupported storage", []string{"-host=h", "-authSecretName=s", "-storage=mongo"}, "-storage"},
 		{"TLS without CA file", []string{"-host=h", "-authSecretName=s", "-tlsEnabled=true", "-crtPath=c", "-keyPath=k"}, "-caPath"},
 		{"negative timeout", []string{"-host=h", "-authSecretName=s", "-timeout=-1"}, "-timeout"},
+		{"negative query timeout", []string{"-host=h", "-authSecretName=s", "-queryTimeout=-1"}, "-queryTimeout"},
 		{"unknown flag", []string{"-host=h", "-authSecretName=s", "-cassandra.host=h"}, "cassandra.host"},
 		{"non-numeric timeout", []string{"-host=h", "-authSecretName=s", "-timeout=5s"}, "timeout"},
 	}
