@@ -610,7 +610,7 @@ Find a Deployment Status Provisioner image in various places.
     {{- printf "%s" .Values.statusProvisioner.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=ghcr.io/netcracker/qubership-deployment-status-provisioner */ -}}
-    {{- print "ghcr.io/netcracker/qubership-deployment-status-provisioner:0.2.4" -}}
+    {{- print "ghcr.io/netcracker/qubership-deployment-status-provisioner:0.2.11" -}}
   {{- end -}}
 {{- end -}}
 
