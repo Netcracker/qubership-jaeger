@@ -96,6 +96,7 @@ func TestCassandraQueryDeadline(t *testing.T) {
 		queryTimeout time.Duration
 	}{
 		{"query timeout overrides a short timeout", time.Second, time.Hour},
+		{"query timeout overrides a long timeout", 2 * time.Hour, time.Hour},
 		{"timeout without a query timeout", time.Hour, 0},
 	}
 	for _, tt := range tests {
