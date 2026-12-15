@@ -1255,6 +1255,8 @@ Prepare args for readiness-probe container.
             - "-storage=opensearch"
             - "-host={{ include "elasticsearch.url" . }}"
             - "-authSecretName=jaeger-elasticsearch"
+            {{- /* Retry non-200 responses at once, as the probe did before 0.29.0, so that the first check ends before the liveness checks give up. The HTTP 429 backoff does not depend on -retryDelay. */}}
+            - "-retryDelay=0"
       {{- if .Values.elasticsearch.client.tls.enabled }}
             - "-tlsEnabled=true"
         {{- if .Values.elasticsearch.client.tls.insecureSkipVerify }}

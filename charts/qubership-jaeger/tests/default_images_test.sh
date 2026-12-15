@@ -12,11 +12,14 @@ trap 'rm -rf "${work_dir}"' EXIT
 
 # assert_release_tag <image> <count>: the image is rendered <count> times, each time with an X.Y.Z tag.
 assert_release_tag() {
-    local image="$1" expected="$2" references total released
+    local image="$1" expected="$2" image_re references total released
 
-    references="$(grep -E "^[[:space:]]*(- )?image:[[:space:]]+\"?${image}[:@\"]?" "${rendered_file}" || true)"
+    # Match the image name literally: a dot in a regular expression matches any character.
+    image_re="${image//./\\.}"
+
+    references="$(grep -E "^[[:space:]]*(- )?image:[[:space:]]+\"?${image_re}[:@\"]?" "${rendered_file}" || true)"
     total="$(grep -c . <<<"${references}" || true)"
-    released="$(grep -Ec "${image}:[0-9]+\.[0-9]+\.[0-9]+(@sha256:[a-f0-9]{64})?\"?[[:space:]]*$" \
+    released="$(grep -Ec "${image_re}:[0-9]+\.[0-9]+\.[0-9]+(@sha256:[a-f0-9]{64})?\"?[[:space:]]*$" \
         <<<"${references}" || true)"
 
     if [[ "${total}" -ne "${expected}" || "${released}" -ne "${expected}" ]]; then

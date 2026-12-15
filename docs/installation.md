@@ -1953,8 +1953,18 @@ the default `-timeout=5`, a test query that takes longer than 5 seconds fails. A
 collector and query pods become unready, and their liveness probes can restart the Jaeger containers.
 
 If your Cassandra cluster can take longer than 5 seconds to answer the test query, set `-timeout=11` in
-`readinessProbe.args`. This also raises the connection timeout to 11 seconds. The `args` list replaces the default
-arguments, so list every argument that the probe needs, as in the [Readiness probe](#readiness-probe) example.
+`readinessProbe.args`. This also raises the connection timeout to 11 seconds. The `args` list replaces the arguments
+that the chart generates, so keep all of them:
+
+* If you already set `readinessProbe.args`, change only its `-timeout` entry, or add `-timeout=11` if it has none.
+* Otherwise, get the generated arguments from the deployed release:
+
+  ```bash
+  helm get manifest <release> --namespace <namespace>
+  ```
+
+  In the collector or query Deployment, copy the `args` of the `probe` container to `readinessProbe.args`, and add
+  `-timeout=11` or change the existing `-timeout` entry.
 
 ## Post Deploy Checks
 
