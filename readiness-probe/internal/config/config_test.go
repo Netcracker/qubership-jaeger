@@ -23,7 +23,7 @@ func TestParseAppliesDefaults(t *testing.T) {
 		MaxErrors:       3,
 		MaxRetries:      3,
 		Timeout:         5 * time.Second,
-		QueryTimeout:    11 * time.Second,
+		QueryTimeout:    5 * time.Second,
 		RetryDelay:      5 * time.Second,
 		Namespace:       "tracing",
 		AuthSecretName:  "jaeger-cassandra",
@@ -123,7 +123,9 @@ func TestParseRejectsInvalidArguments(t *testing.T) {
 		{"TLS without CA file", []string{"-host=h", "-authSecretName=s", "-tlsEnabled=true", "-crtPath=c", "-keyPath=k"}, "-caPath"},
 		{"negative timeout", []string{"-host=h", "-authSecretName=s", "-timeout=-1"}, "-timeout"},
 		{"negative query timeout", []string{"-host=h", "-authSecretName=s", "-queryTimeout=-1"}, "-queryTimeout"},
-		{"zero query timeout", []string{"-host=h", "-authSecretName=s", "-queryTimeout=0"}, "-queryTimeout"},
+		{"query timeout that overflows to a positive duration", []string{"-host=h", "-authSecretName=s", "-queryTimeout=-10000000000"}, "-queryTimeout"},
+		{"too large query timeout", []string{"-host=h", "-authSecretName=s", "-queryTimeout=10000000000"}, "-queryTimeout"},
+		{"too large retry delay", []string{"-host=h", "-authSecretName=s", "-retryDelay=10000000000"}, "-retryDelay"},
 		{"unknown flag", []string{"-host=h", "-authSecretName=s", "-cassandra.host=h"}, "cassandra.host"},
 		{"non-numeric timeout", []string{"-host=h", "-authSecretName=s", "-timeout=5s"}, "timeout"},
 	}
@@ -135,6 +137,33 @@ func TestParseRejectsInvalidArguments(t *testing.T) {
 			}
 			if !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("expected the error to mention %q, got %q", tt.wantErr, err)
+			}
+		})
+	}
+}
+
+// Without -queryTimeout, the query limit is the one of the 0.29.0 probe: -timeout, capped at 11 seconds.
+func TestParseQueryTimeout(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want time.Duration
+	}{
+		{"explicit one second", []string{"-queryTimeout=1"}, time.Second},
+		{"explicit above the driver timeout", []string{"-timeout=20", "-queryTimeout=30"}, 30 * time.Second},
+		{"default timeout", nil, 5 * time.Second},
+		{"short timeout", []string{"-timeout=2"}, 2 * time.Second},
+		{"timeout above the driver timeout", []string{"-timeout=20"}, 11 * time.Second},
+		{"timeout without a limit", []string{"-timeout=0"}, 11 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := Parse(append([]string{"-host=h", "-authSecretName=s"}, tt.args...), io.Discard)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if cfg.QueryTimeout != tt.want {
+				t.Errorf("expected query timeout %s, got %s", tt.want, cfg.QueryTimeout)
 			}
 		})
 	}

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"time"
 )
@@ -13,6 +14,12 @@ const (
 	StorageCassandra  = "cassandra"
 	StorageOpenSearch = "opensearch"
 )
+
+// CassandraRequestTimeout is the default request timeout of the Cassandra driver.
+const CassandraRequestTimeout = 11 * time.Second
+
+// maxSeconds is the largest number of seconds that a time.Duration can hold.
+const maxSeconds = int64(math.MaxInt64 / int64(time.Second))
 
 // TLS holds the settings for the TLS connection to the storage.
 type TLS struct {
@@ -42,8 +49,9 @@ type Config struct {
 	MaxRetries int
 	// Timeout limits the Cassandra connection and one OpenSearch attempt. Zero means no limit.
 	Timeout time.Duration
-	// QueryTimeout limits one Cassandra test query. It is at least one second.
-	// The default matches the request timeout of the Cassandra driver.
+	// QueryTimeout limits one Cassandra test query. It is always positive.
+	// Without -queryTimeout, it is Timeout capped at CassandraRequestTimeout, as in 0.29.0,
+	// and CassandraRequestTimeout when Timeout is zero.
 	QueryTimeout time.Duration
 	// RetryDelay is the pause between two attempts of one check.
 	RetryDelay time.Duration
@@ -96,17 +104,36 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 	fs.StringVar(&cfg.Keyspace, "keyspace", "jaeger", "Keyspace for the Cassandra database")
 	fs.StringVar(&cfg.Datacenter, "datacenter", "datacenter1", "Datacenter for the Cassandra database")
 	fs.StringVar(&cfg.TestTable, "testtable", "service_names", "Table name for getting test data from the Cassandra database")
-	fs.IntVar(&queryTimeout, "queryTimeout", 11, "The number of seconds after which one Cassandra test query fails, at least 1")
+	fs.IntVar(&queryTimeout, "queryTimeout", 0, "The number of seconds after which one Cassandra test query fails, 0 to use -timeout up to 11 seconds")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
 
 	cfg.Storage = strings.ToLower(cfg.Storage)
-	cfg.ShutdownTimeout = time.Duration(shutdownTimeout) * time.Second
-	cfg.Timeout = time.Duration(timeout) * time.Second
-	cfg.QueryTimeout = time.Duration(queryTimeout) * time.Second
-	cfg.RetryDelay = time.Duration(retryDelay) * time.Second
+	durations := []struct {
+		name    string
+		seconds int
+		target  *time.Duration
+	}{
+		{"shutdownTimeout", shutdownTimeout, &cfg.ShutdownTimeout},
+		{"timeout", timeout, &cfg.Timeout},
+		{"queryTimeout", queryTimeout, &cfg.QueryTimeout},
+		{"retryDelay", retryDelay, &cfg.RetryDelay},
+	}
+	for _, d := range durations {
+		// Check the seconds before the conversion: a large value overflows time.Duration and can turn positive.
+		if d.seconds < 0 {
+			return nil, fmt.Errorf("the argument -%s must not be negative", d.name)
+		}
+		if int64(d.seconds) > maxSeconds {
+			return nil, fmt.Errorf("the argument -%s must be at most %d", d.name, maxSeconds)
+		}
+		*d.target = time.Duration(d.seconds) * time.Second
+	}
+	if cfg.QueryTimeout == 0 {
+		cfg.QueryTimeout = defaultQueryTimeout(cfg.Timeout)
+	}
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -127,14 +154,16 @@ func (c *Config) validate() error {
 	if c.TLS.Enabled && !c.TLS.InsecureSkipVerify && (c.TLS.CAFile == "" || c.TLS.CertFile == "" || c.TLS.KeyFile == "") {
 		return errors.New("missing one of the required arguments -caPath, -crtPath, -keyPath")
 	}
-	if c.ShutdownTimeout < 0 || c.Timeout < 0 || c.RetryDelay < 0 {
-		return errors.New("the arguments -shutdownTimeout, -timeout, and -retryDelay must not be negative")
-	}
-	// The driver uses one request timer for session setup and queries, so the query limit cannot be turned off.
-	if c.QueryTimeout < time.Second {
-		return errors.New("the argument -queryTimeout must be at least 1")
-	}
 	return nil
+}
+
+// defaultQueryTimeout returns the query limit of the 0.29.0 probe, which applied -timeout to the query
+// on top of the driver request timeout.
+func defaultQueryTimeout(timeout time.Duration) time.Duration {
+	if timeout == 0 || timeout > CassandraRequestTimeout {
+		return CassandraRequestTimeout
+	}
+	return timeout
 }
 
 // Endpoint returns the storage address: Host, followed by Port when it is set.

@@ -14,9 +14,6 @@ import (
 // sessionRetryDelay is the pause between two attempts to create a Cassandra session.
 const sessionRetryDelay = time.Second
 
-// driverRequestTimeout is the default request timeout of the Cassandra driver.
-const driverRequestTimeout = 11 * time.Second
-
 // queryExecutor runs a CQL statement. It hides gocql.Session so that tests can replace it.
 type queryExecutor interface {
 	Exec(ctx context.Context, stmt string) error
@@ -67,7 +64,7 @@ func newCassandraCluster(cfg *config.Config, creds Credentials) *gocql.ClusterCo
 	cluster.ConnectTimeout = cfg.Timeout
 	// The driver limits each request with its own timer, apart from the query context. Session setup uses the same
 	// timer, so a short -queryTimeout must not shorten it. The query context applies the exact -queryTimeout.
-	cluster.Timeout = max(driverRequestTimeout, cfg.QueryTimeout)
+	cluster.Timeout = max(config.CassandraRequestTimeout, cfg.QueryTimeout)
 	cluster.NumConns = 1
 	if cfg.TLS.Enabled {
 		if cfg.TLS.InsecureSkipVerify {
