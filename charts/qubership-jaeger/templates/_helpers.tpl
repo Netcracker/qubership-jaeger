@@ -386,7 +386,7 @@ Image can be found from:
     {{- printf "%s" .Values.collector.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger */ -}}
-    {{- print "jaegertracing/jaeger:2.13.0" -}}
+    {{- print "jaegertracing/jaeger:2.23.0" -}}
   {{- end -}}
 {{- end -}}
 
@@ -400,7 +400,7 @@ Image can be found from:
     {{- printf "%s" .Values.query.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger */ -}}
-    {{- print "jaegertracing/jaeger:2.13.0" -}}
+    {{- print "jaegertracing/jaeger:2.23.0" -}}
   {{- end -}}
 {{- end -}}
 
@@ -537,7 +537,7 @@ Image can be found from:
     {{- printf "%s" .Values.hotrod.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=jaegertracing/example-hotrod */ -}}
-    {{- print "jaegertracing/example-hotrod:1.76.0" -}}
+    {{- print "jaegertracing/example-hotrod:2.23.0" -}}
   {{- end -}}
 {{- end -}}
 
@@ -551,7 +551,7 @@ Image can be found from:
     {{- printf "%s" .Values.elasticsearch.indexCleaner.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger-es-index-cleaner */ -}}
-    {{- print "jaegertracing/jaeger-es-index-cleaner:1.76.0" -}}
+    {{- print "jaegertracing/jaeger-es-index-cleaner:2.23.0" -}}
   {{- end -}}
 {{- end -}}
 
