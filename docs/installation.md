@@ -1966,6 +1966,23 @@ that the chart generates, so keep all of them:
   In the collector or query Deployment, copy the `args` of the `probe` container to `readinessProbe.args`, and add
   `-timeout=11` or change the existing `-timeout` entry.
 
+#### OpenSearch retry delay
+
+The `0.29.0` readiness probe waits `-retryDelay` seconds, 5 by default, between two OpenSearch requests. The `main`
+image used by earlier chart releases sent the next request at once. With the default `-errors` and `-retries`, a
+check that gets only non-200 responses now takes about 40 seconds, and the liveness probes can restart the containers
+before it ends. HTTP 429 responses still wait 60 seconds.
+
+With the default image and no `readinessProbe.args`, the chart passes `-retryDelay=0`. Add `-retryDelay=0` to
+`readinessProbe.args` yourself in these cases, unless you already set `-retryDelay` on purpose:
+
+* You set `readinessProbe.args`. The chart does not change your list.
+* You set `readinessProbe.image` to `0.29.0` or later. To keep the generated arguments, copy them as described in
+  [Cassandra query timeout](#cassandra-query-timeout).
+
+Images before `0.29.0`, including `main`, do not support `-retryDelay` and exit with
+`flag provided but not defined: -retryDelay`.
+
 ## Post Deploy Checks
 
 There are some options to check after deploy that Jaeger deployed and working correctly.
