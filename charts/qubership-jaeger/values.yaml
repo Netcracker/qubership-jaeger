@@ -1538,7 +1538,7 @@ integrationTests:
   install: false
 
   # -- A docker image to use for integration tests container.
-  # image: "ghcr.io/netcracker/jaeger-integration-tests:main"
+  # image: "ghcr.io/netcracker/jaeger-integration-tests:0.29.0"
 
   # -- The imagePullPolicy for a container and the tag of the image affect when the kubelet
   # attempts to pull (download) the specified image. Available value : "IfNotPresent", "Always" and "Never"
@@ -1645,7 +1645,7 @@ readinessProbe:
   install: true
 
   # -- A docker image to use for readiness-probe container.
-  # image: "ghcr.io/netcracker/jaeger-readiness-probe:main"
+  # image: "ghcr.io/netcracker/jaeger-readiness-probe:0.29.0"
 
   # -- The imagePullPolicy for a container and the tag of the image affect when the kubelet
   # attempts to pull (download) the specified image. Available value : "IfNotPresent", "Always" and "Never"

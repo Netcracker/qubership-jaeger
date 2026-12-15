@@ -113,7 +113,7 @@ To deploy Jaeger integration tests with Helm you need to customize the `values.y
 ```yaml
 integrationTests:
   install: true
-  image: "ghcr.io/netcracker/jaeger-integration-tests:main"
+  image: "ghcr.io/netcracker/jaeger-integration-tests:0.29.0"
   tags: "smokeORha"
   linkForGenerator: "https://jaeger-collector-host"
   generateCount: 10

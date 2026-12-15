@@ -70,6 +70,14 @@ jobs:
       run: bash qubership-jaeger/charts/qubership-jaeger/tests/elasticsearch_rotation_test.sh
       shell: bash
 
+    - name: Validate default images
+      run: bash qubership-jaeger/charts/qubership-jaeger/tests/default_images_test.sh
+      shell: bash
+
+    - name: Validate readiness probe arguments
+      run: bash qubership-jaeger/charts/qubership-jaeger/tests/readiness_probe_args_test.sh
+      shell: bash
+
   Run-Integration-Tests:
     runs-on: ubuntu-latest
     timeout-minutes: 25

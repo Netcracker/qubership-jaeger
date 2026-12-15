@@ -939,7 +939,7 @@ Example of all parameters:
 
 ```yaml
 readinessProbe:
-  image: "ghcr.io/netcracker/jaeger-readiness-probe:main"
+  image: "ghcr.io/netcracker/jaeger-readiness-probe:0.29.0"
   imagePullPolicy: IfNotPresent
   args:
     - "-namespace=tracing"
@@ -1748,7 +1748,7 @@ Examples:
 ```yaml
 integrationTests:
   install: true
-  image: "ghcr.io/netcracker/jaeger-integration-tests:main"
+  image: "ghcr.io/netcracker/jaeger-integration-tests:0.29.0"
   tags: "smokeORha"
   linkForGenerator: "https://jaeger-collector-host"
   generateCount: 10
@@ -1930,6 +1930,58 @@ query:
 collector:
   install: true
 ```
+
+### Upgrade
+
+#### Preloaded images
+
+Chart releases up to 0.29.0 use the `main` tag for the default `jaeger-readiness-probe` and `jaeger-integration-tests`
+images. Later releases use a release tag, such as `0.29.0`, which can change with each chart release.
+
+If you set `imagePullPolicy: Never`, the new pods cannot start on nodes that do not have the new images. Before you
+upgrade, do one of the following:
+
+* Preload the new images on every node that can run Jaeger pods.
+* Set `readinessProbe.image` and, if `integrationTests.install` is `true`, `integrationTests.image` to the exact image
+  references that the nodes already have.
+
+#### Cassandra query timeout
+
+The `0.29.0` readiness probe applies `-timeout` to each Cassandra test query as well as to the connection. The
+`main` image used by earlier chart releases let the query run for up to 11 seconds, the Cassandra driver default. With
+the default `-timeout=5`, a test query that takes longer than 5 seconds fails. After `-errors` failed attempts, the
+collector and query pods become unready, and their liveness probes can restart the Jaeger containers.
+
+If your Cassandra cluster can take longer than 5 seconds to answer the test query, set `-timeout=11` in
+`readinessProbe.args`. This also raises the connection timeout to 11 seconds. The `args` list replaces the arguments
+that the chart generates, so keep all of them:
+
+* If you already set `readinessProbe.args`, change only its `-timeout` entry, or add `-timeout=11` if it has none.
+* Otherwise, get the generated arguments from the deployed release:
+
+  ```bash
+  helm get manifest <release> --namespace <namespace>
+  ```
+
+  In the collector or query Deployment, copy the `args` of the `probe` container to `readinessProbe.args`, and add
+  `-timeout=11` or change the existing `-timeout` entry.
+
+#### OpenSearch retry delay
+
+The `0.29.0` readiness probe waits `-retryDelay` seconds, 5 by default, between two OpenSearch requests. The `main`
+image used by earlier chart releases sent the next request at once. With the default `-errors` and `-retries`, a
+check that gets only non-200 responses now takes about 40 seconds, and the liveness probes can restart the containers
+before it ends. HTTP 429 responses still wait 60 seconds.
+
+With the default image and no `readinessProbe.args`, the chart passes `-retryDelay=0`. Add `-retryDelay=0` to
+`readinessProbe.args` yourself in these cases, unless you already set `-retryDelay` on purpose:
+
+* You set `readinessProbe.args`. The chart does not change your list.
+* You set `readinessProbe.image` to `0.29.0` or later. To keep the generated arguments, copy them as described in
+  [Cassandra query timeout](#cassandra-query-timeout).
+
+Images before `0.29.0`, including `main`, do not support `-retryDelay` and exit with
+`flag provided but not defined: -retryDelay`.
 
 ## Post Deploy Checks
 
