@@ -70,10 +70,11 @@ Get Trace From Jaeger
     [Arguments]  ${traceId}
     ${resp} =  GET On Session  jaeger-query-session  /api/traces/${traceId}  timeout=10
     Should Be Equal As Strings  ${resp.status_code}   200
-    ${services} =  GET On Session  jaeger-query-session  /api/services  timeout=10
+    # Jaeger 2.23.0 removed GET /api/services. The api_v3 endpoint exists in earlier versions too.
+    ${services} =  GET On Session  jaeger-query-session  /api/v3/services  timeout=10
     Should Be Equal As Strings  ${services.status_code}   200
     ${service_dict} =  Convert Json ${services.content} To Type
-    Should Contain  ${service_dict['data']}  first_service
+    Should Contain  ${service_dict['services']}  first_service
 
 Get Trace From Jaeger With Attempts
     [Arguments]  ${traceId}
