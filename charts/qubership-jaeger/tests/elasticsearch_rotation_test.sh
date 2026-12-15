@@ -89,18 +89,30 @@ assert_no_rotation() {
     assert_count "$1" '^\s+(rotation|periodic|manual_rollover|auto_rollover):' 0
 }
 
-# Jaeger before 2.20.0 (the default image): legacy format, no indices.<type>.rotation.
+# The default image is Jaeger 2.20.0 or later: no deprecated rotation flags. Renovate updates the default,
+# so the cases below select their image explicitly.
 
-render legacy_default
+render default_image
+assert_no_deprecated default_image
+assert_no_rotation default_image
+
+render default_image_aliases --set elasticsearch.useAliases=true
+assert_no_deprecated default_image_aliases
+assert_count default_image_aliases '^\s+manual_rollover: \{\}$' 4
+
+# Jaeger before 2.20.0: legacy format, no indices.<type>.rotation.
+
+render legacy_default --set query.image="${legacy_image}"
 assert_count legacy_default '^\s+use_aliases: false$' 1
 assert_count legacy_default '^\s+use_ilm:' 0
 assert_no_rotation legacy_default
 
-render legacy_aliases --set elasticsearch.useAliases=true
+render legacy_aliases --set query.image="${legacy_image}" --set elasticsearch.useAliases=true
 assert_count legacy_aliases '^\s+use_aliases: true$' 1
 assert_no_rotation legacy_aliases
 
 render legacy_ilm \
+    --set query.image="${legacy_image}" \
     --set elasticsearch.useAliases=true \
     --set elasticsearch.useIlm=true \
     --set elasticsearch.createMappings=false
@@ -110,18 +122,20 @@ assert_count legacy_ilm '^\s+create_mappings: false$' 1
 assert_no_rotation legacy_ilm
 
 render legacy_periodic \
+    --set query.image="${legacy_image}" \
     --set elasticsearch.indices.spans.dateLayout=2006-01-02-15 \
     --set elasticsearch.indices.spans.rolloverFrequency=hour
 assert_next_line legacy_periodic '^\s+spans:$' '^\s+date_layout: "2006-01-02-15"$'
 assert_next_line legacy_periodic '^\s+date_layout: ' '^\s+rollover_frequency: "hour"$'
 assert_no_rotation legacy_periodic
 
-# The same settings on an explicitly selected older image.
+# The same settings on the last version before 2.20.0.
 render legacy_explicit_image --set query.image=jaegertracing/jaeger:2.19.0 --set elasticsearch.useAliases=true
 assert_count legacy_explicit_image '^\s+use_aliases: true$' 1
 assert_no_rotation legacy_explicit_image
 
-render legacy_example -f "${repo_dir}/docs/examples/opensearch/opensearch-one-node-values.yaml"
+render legacy_example --set query.image="${legacy_image}" \
+    -f "${repo_dir}/docs/examples/opensearch/opensearch-one-node-values.yaml"
 assert_count legacy_example '^\s+use_aliases: true$' 1
 assert_count legacy_example '^\s+shards: 1$' 4
 assert_no_rotation legacy_example
@@ -195,7 +209,7 @@ assert_count rotation_explicit '^\s+index_prefix: "prod"$' 1
 # Older versions do not support explicit rotation.
 expect_render_error legacy_explicit \
     "elasticsearch.indices.spans.rotation requires Jaeger 2.20.0 or later, but the query image is Jaeger 2.13.0" \
-    -f "${work_dir}/explicit-values.yaml"
+    --set query.image="${legacy_image}" -f "${work_dir}/explicit-values.yaml"
 
 # Invalid combinations are rejected at render time for both formats.
 for image in "${legacy_image}" "${rotation_image}"; do
