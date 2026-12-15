@@ -565,7 +565,7 @@ Image can be found from:
     {{- printf "%s" .Values.elasticsearch.rollover.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=jaegertracing/jaeger-es-rollover */ -}}
-    {{- print "jaegertracing/jaeger-es-rollover:1.76.0" -}}
+    {{- print "jaegertracing/jaeger-es-rollover:2.23.0" -}}
   {{- end -}}
 {{- end -}}
 
