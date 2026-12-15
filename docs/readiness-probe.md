@@ -19,7 +19,7 @@ Probe is installed in Kubernetes as a sidecar for extending its probe.
 | `retries`             | Int    | False     | `3`                    | The number of non-200 OpenSearch responses that count as one failed attempt                   |
 | `errors`              | Int    | False     | `3`                    | The number of failed attempts after which one check reports the storage as unhealthy          |
 | `timeout`             | Int    | False     | `5`                    | Seconds to connect to Cassandra or to wait for one OpenSearch attempt, `0` for no limit       |
-| `queryTimeout`        | Int    | False     | `0`                    | Seconds after which one Cassandra test query fails, `0` to use `timeout` up to 11 seconds     |
+| `queryTimeout`        | Int    | False     | `0`                    | Seconds after which one Cassandra test query fails, `0` to use `timeout`                      |
 | `retryDelay`          | Int    | False     | `5`                    | The number of seconds between two attempts of one check                                       |
 | `storage`             | String | False     | `cassandra`            | The type of storage in the endpoint, possible values: `cassandra`, `opensearch`               |
 | `servicePort`         | Int    | False     | `8080`                 | The port for running liveness-probe container                                                 |
@@ -39,15 +39,17 @@ Example:
 
 `-timeout` limits the connection to Cassandra. The test query limit depends on `-queryTimeout`:
 
-* Without `-queryTimeout`, the limit is `-timeout` or 11 seconds, whichever is lower. `-timeout=0` gives 11
-  seconds. This is the behavior of probe `0.29.0`, so an upgrade from it needs no changes.
-* With `-queryTimeout`, the limit is exactly that number of seconds, also above 11.
+* Without `-queryTimeout`, `-timeout` limits the whole query, and `-timeout=0` sets no limit. The Cassandra driver
+  also limits each request of the query to 11 seconds. This is the behavior of probe `0.29.0`, so an upgrade from
+  it needs no changes.
+* With `-queryTimeout`, the query limit is exactly that number of seconds, also above 11. The driver limit grows
+  with it.
 
 Session setup requests use the Cassandra driver limit of 11 seconds, or `-queryTimeout` if it is longer.
 
 Probe images up to and including `0.29.0` do not support `-queryTimeout` and exit with
 `flag provided but not defined: -queryTimeout`. In `0.28.0` and earlier, `-timeout` limits only the connection,
-and the test query limit is 11 seconds. To keep that limit after an upgrade, set `-queryTimeout=11`.
+and only the driver limits the query. To get close to that behavior after an upgrade, set `-queryTimeout=11`.
 
 ## HWE and Limits
 

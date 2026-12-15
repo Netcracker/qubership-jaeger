@@ -72,6 +72,7 @@ func TestCassandraCheckSucceedsOnFirstAttempt(t *testing.T) {
 // A zero timeout must not turn into a deadline that has already expired.
 func TestCassandraCheckWithoutTimeout(t *testing.T) {
 	cfg := cassandraTestConfig()
+	cfg.Timeout = 0
 	cfg.QueryTimeout = 0
 	executor := &fakeExecutor{}
 	probe := newCassandraProbe(executor, cfg)
@@ -87,24 +88,36 @@ func TestCassandraCheckWithoutTimeout(t *testing.T) {
 	}
 }
 
-// -timeout limits only the connection, so a short -timeout must not cut the query short.
-func TestCassandraQueryDeadlineUsesQueryTimeout(t *testing.T) {
-	cfg := cassandraTestConfig()
-	cfg.Timeout = time.Second
-	cfg.QueryTimeout = time.Hour
-	executor := &fakeExecutor{}
-	probe := newCassandraProbe(executor, cfg)
+// -queryTimeout sets the query deadline. Without it, -timeout does, as in 0.29.0.
+func TestCassandraQueryDeadline(t *testing.T) {
+	tests := []struct {
+		name         string
+		timeout      time.Duration
+		queryTimeout time.Duration
+	}{
+		{"query timeout overrides a short timeout", time.Second, time.Hour},
+		{"timeout without a query timeout", time.Hour, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := cassandraTestConfig()
+			cfg.Timeout = tt.timeout
+			cfg.QueryTimeout = tt.queryTimeout
+			executor := &fakeExecutor{}
+			probe := newCassandraProbe(executor, cfg)
 
-	before := time.Now()
-	if !probe.Check(context.Background()) {
-		t.Fatal("expected a healthy result")
-	}
-	after := time.Now()
-	if !executor.hasDeadline {
-		t.Fatal("expected the query context to have a deadline")
-	}
-	if executor.deadline.Before(before.Add(time.Hour)) || executor.deadline.After(after.Add(time.Hour)) {
-		t.Errorf("expected the query deadline one hour after the call, got %s", executor.deadline.Sub(before))
+			before := time.Now()
+			if !probe.Check(context.Background()) {
+				t.Fatal("expected a healthy result")
+			}
+			after := time.Now()
+			if !executor.hasDeadline {
+				t.Fatal("expected the query context to have a deadline")
+			}
+			if executor.deadline.Before(before.Add(time.Hour)) || executor.deadline.After(after.Add(time.Hour)) {
+				t.Errorf("expected the query deadline one hour after the call, got %s", executor.deadline.Sub(before))
+			}
+		})
 	}
 }
 
@@ -214,6 +227,7 @@ func TestNewCassandraClusterUsesQueryTimeout(t *testing.T) {
 		queryTimeout time.Duration
 		want         time.Duration
 	}{
+		{0, 11 * time.Second},
 		{time.Second, 11 * time.Second},
 		{11 * time.Second, 11 * time.Second},
 		{20 * time.Second, 20 * time.Second},

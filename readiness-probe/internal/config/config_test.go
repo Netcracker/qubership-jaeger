@@ -23,7 +23,6 @@ func TestParseAppliesDefaults(t *testing.T) {
 		MaxErrors:       3,
 		MaxRetries:      3,
 		Timeout:         5 * time.Second,
-		QueryTimeout:    5 * time.Second,
 		RetryDelay:      5 * time.Second,
 		Namespace:       "tracing",
 		AuthSecretName:  "jaeger-cassandra",
@@ -142,19 +141,16 @@ func TestParseRejectsInvalidArguments(t *testing.T) {
 	}
 }
 
-// Without -queryTimeout, the query limit is the one of the 0.29.0 probe: -timeout, capped at 11 seconds.
+// -queryTimeout keeps the exact number of seconds. Zero leaves the query limit to -timeout.
 func TestParseQueryTimeout(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
 		want time.Duration
 	}{
-		{"explicit one second", []string{"-queryTimeout=1"}, time.Second},
-		{"explicit above the driver timeout", []string{"-timeout=20", "-queryTimeout=30"}, 30 * time.Second},
-		{"default timeout", nil, 5 * time.Second},
-		{"short timeout", []string{"-timeout=2"}, 2 * time.Second},
-		{"timeout above the driver timeout", []string{"-timeout=20"}, 11 * time.Second},
-		{"timeout without a limit", []string{"-timeout=0"}, 11 * time.Second},
+		{"one second", []string{"-queryTimeout=1"}, time.Second},
+		{"above the driver timeout", []string{"-queryTimeout=30"}, 30 * time.Second},
+		{"not set", []string{"-timeout=20"}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -52,9 +52,18 @@ func newCassandraProbe(executor queryExecutor, cfg *config.Config) *CassandraPro
 		executor:    executor,
 		stmt:        fmt.Sprintf("SELECT * FROM %s.%s limit 1;", cfg.Keyspace, cfg.TestTable),
 		maxAttempts: cfg.MaxErrors,
-		timeout:     cfg.QueryTimeout,
+		timeout:     queryDeadline(cfg),
 		retryDelay:  cfg.RetryDelay,
 	}
+}
+
+// queryDeadline returns the context deadline of one test query. Without -queryTimeout, it is -timeout, as in 0.29.0,
+// and the driver timer still limits each request of the query to CassandraRequestTimeout.
+func queryDeadline(cfg *config.Config) time.Duration {
+	if cfg.QueryTimeout > 0 {
+		return cfg.QueryTimeout
+	}
+	return cfg.Timeout
 }
 
 func newCassandraCluster(cfg *config.Config, creds Credentials) *gocql.ClusterConfig {

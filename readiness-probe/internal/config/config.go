@@ -49,9 +49,7 @@ type Config struct {
 	MaxRetries int
 	// Timeout limits the Cassandra connection and one OpenSearch attempt. Zero means no limit.
 	Timeout time.Duration
-	// QueryTimeout limits one Cassandra test query. It is always positive.
-	// Without -queryTimeout, it is Timeout capped at CassandraRequestTimeout, as in 0.29.0,
-	// and CassandraRequestTimeout when Timeout is zero.
+	// QueryTimeout limits one Cassandra test query. Zero means that Timeout limits the query instead, as in 0.29.0.
 	QueryTimeout time.Duration
 	// RetryDelay is the pause between two attempts of one check.
 	RetryDelay time.Duration
@@ -104,7 +102,7 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 	fs.StringVar(&cfg.Keyspace, "keyspace", "jaeger", "Keyspace for the Cassandra database")
 	fs.StringVar(&cfg.Datacenter, "datacenter", "datacenter1", "Datacenter for the Cassandra database")
 	fs.StringVar(&cfg.TestTable, "testtable", "service_names", "Table name for getting test data from the Cassandra database")
-	fs.IntVar(&queryTimeout, "queryTimeout", 0, "The number of seconds after which one Cassandra test query fails, 0 to use -timeout up to 11 seconds")
+	fs.IntVar(&queryTimeout, "queryTimeout", 0, "The number of seconds after which one Cassandra test query fails, 0 to use -timeout")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -131,9 +129,6 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 		}
 		*d.target = time.Duration(d.seconds) * time.Second
 	}
-	if cfg.QueryTimeout == 0 {
-		cfg.QueryTimeout = defaultQueryTimeout(cfg.Timeout)
-	}
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -155,15 +150,6 @@ func (c *Config) validate() error {
 		return errors.New("missing one of the required arguments -caPath, -crtPath, -keyPath")
 	}
 	return nil
-}
-
-// defaultQueryTimeout returns the query limit of the 0.29.0 probe, which applied -timeout to the query
-// on top of the driver request timeout.
-func defaultQueryTimeout(timeout time.Duration) time.Duration {
-	if timeout == 0 || timeout > CassandraRequestTimeout {
-		return CassandraRequestTimeout
-	}
-	return timeout
 }
 
 // Endpoint returns the storage address: Host, followed by Port when it is set.
