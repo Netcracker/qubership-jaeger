@@ -95,14 +95,16 @@ func TestCassandraQueryDeadlineUsesQueryTimeout(t *testing.T) {
 	executor := &fakeExecutor{}
 	probe := newCassandraProbe(executor, cfg)
 
+	before := time.Now()
 	if !probe.Check(context.Background()) {
 		t.Fatal("expected a healthy result")
 	}
+	after := time.Now()
 	if !executor.hasDeadline {
 		t.Fatal("expected the query context to have a deadline")
 	}
-	if remaining := time.Until(executor.deadline); remaining < time.Minute {
-		t.Errorf("expected the query deadline to follow QueryTimeout, got %s left", remaining)
+	if executor.deadline.Before(before.Add(time.Hour)) || executor.deadline.After(after.Add(time.Hour)) {
+		t.Errorf("expected the query deadline one hour after the call, got %s", executor.deadline.Sub(before))
 	}
 }
 
@@ -205,18 +207,26 @@ func TestNewCassandraClusterWithVerifiedTLS(t *testing.T) {
 	}
 }
 
-// The driver timer must follow -queryTimeout, also above its 11-second default and at zero,
-// while -timeout keeps limiting the connection.
+// The driver timer also limits session setup, so it stays at the 11-second default for a short -queryTimeout
+// and grows with a longer one. -timeout keeps limiting the connection.
 func TestNewCassandraClusterUsesQueryTimeout(t *testing.T) {
-	for _, queryTimeout := range []time.Duration{0, 20 * time.Second} {
+	tests := []struct {
+		queryTimeout time.Duration
+		want         time.Duration
+	}{
+		{time.Second, 11 * time.Second},
+		{11 * time.Second, 11 * time.Second},
+		{20 * time.Second, 20 * time.Second},
+	}
+	for _, tt := range tests {
 		cfg := cassandraTestConfig()
 		cfg.Timeout = 3 * time.Second
-		cfg.QueryTimeout = queryTimeout
+		cfg.QueryTimeout = tt.queryTimeout
 
 		cluster := newCassandraCluster(cfg, Credentials{})
 
-		if cluster.Timeout != queryTimeout {
-			t.Errorf("expected request timeout %s, got %s", queryTimeout, cluster.Timeout)
+		if cluster.Timeout != tt.want {
+			t.Errorf("-queryTimeout=%s: expected request timeout %s, got %s", tt.queryTimeout, tt.want, cluster.Timeout)
 		}
 		if cluster.ConnectTimeout != 3*time.Second {
 			t.Errorf("expected connect timeout 3s, got %s", cluster.ConnectTimeout)

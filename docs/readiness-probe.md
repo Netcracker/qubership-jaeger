@@ -19,7 +19,7 @@ Probe is installed in Kubernetes as a sidecar for extending its probe.
 | `retries`             | Int    | False     | `3`                    | The number of non-200 OpenSearch responses that count as one failed attempt                   |
 | `errors`              | Int    | False     | `3`                    | The number of failed attempts after which one check reports the storage as unhealthy          |
 | `timeout`             | Int    | False     | `5`                    | Seconds to connect to Cassandra or to wait for one OpenSearch attempt, `0` for no limit       |
-| `queryTimeout`        | Int    | False     | `11`                   | The number of seconds after which one Cassandra test query fails, `0` for no limit            |
+| `queryTimeout`        | Int    | False     | `11`                   | The number of seconds after which one Cassandra test query fails, at least `1`                |
 | `retryDelay`          | Int    | False     | `5`                    | The number of seconds between two attempts of one check                                       |
 | `storage`             | String | False     | `cassandra`            | The type of storage in the endpoint, possible values: `cassandra`, `opensearch`               |
 | `servicePort`         | Int    | False     | `8080`                 | The port for running liveness-probe container                                                 |
@@ -37,14 +37,17 @@ Example:
 
 ## Cassandra timeouts
 
-`-timeout` limits the connection to Cassandra, and `-queryTimeout` limits each test query. In probe images up to
-and including `0.29.0`, `-timeout` limits both. These images do not support `-queryTimeout` and exit with
-`flag provided but not defined: -queryTimeout`.
+`-timeout` limits the connection to Cassandra, and `-queryTimeout` limits each test query. Session setup requests
+use the Cassandra driver limit of 11 seconds, or `-queryTimeout` if it is longer.
 
-If you upgrade from `0.29.0` and set `-timeout`, check the query limit. The new default is 11 seconds:
+Probe images up to and including `0.29.0` do not support `-queryTimeout` and exit with
+`flag provided but not defined: -queryTimeout`. In these images, the test query limit depends on the version:
 
-* If you used `-timeout` to limit the test query, set `-queryTimeout` to the same value.
-* If you used `-timeout=0` to remove the query limit, add `-queryTimeout=0`.
+* `0.28.0` and earlier: 11 seconds, the driver default. `-timeout` limits only the connection.
+* `0.29.0`: `-timeout` or 11 seconds, whichever is lower. `-timeout=0` also gives 11 seconds.
+
+The default `-queryTimeout=11` keeps this limit. The only exception is `0.29.0` with `-timeout` below 11: to keep
+that shorter limit, set `-queryTimeout` to the same value.
 
 ## HWE and Limits
 

@@ -123,6 +123,7 @@ func TestParseRejectsInvalidArguments(t *testing.T) {
 		{"TLS without CA file", []string{"-host=h", "-authSecretName=s", "-tlsEnabled=true", "-crtPath=c", "-keyPath=k"}, "-caPath"},
 		{"negative timeout", []string{"-host=h", "-authSecretName=s", "-timeout=-1"}, "-timeout"},
 		{"negative query timeout", []string{"-host=h", "-authSecretName=s", "-queryTimeout=-1"}, "-queryTimeout"},
+		{"zero query timeout", []string{"-host=h", "-authSecretName=s", "-queryTimeout=0"}, "-queryTimeout"},
 		{"unknown flag", []string{"-host=h", "-authSecretName=s", "-cassandra.host=h"}, "cassandra.host"},
 		{"non-numeric timeout", []string{"-host=h", "-authSecretName=s", "-timeout=5s"}, "timeout"},
 	}

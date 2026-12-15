@@ -42,7 +42,7 @@ type Config struct {
 	MaxRetries int
 	// Timeout limits the Cassandra connection and one OpenSearch attempt. Zero means no limit.
 	Timeout time.Duration
-	// QueryTimeout limits one Cassandra test query. Zero means no limit.
+	// QueryTimeout limits one Cassandra test query. It is at least one second.
 	// The default matches the request timeout of the Cassandra driver.
 	QueryTimeout time.Duration
 	// RetryDelay is the pause between two attempts of one check.
@@ -96,7 +96,7 @@ func Parse(args []string, output io.Writer) (*Config, error) {
 	fs.StringVar(&cfg.Keyspace, "keyspace", "jaeger", "Keyspace for the Cassandra database")
 	fs.StringVar(&cfg.Datacenter, "datacenter", "datacenter1", "Datacenter for the Cassandra database")
 	fs.StringVar(&cfg.TestTable, "testtable", "service_names", "Table name for getting test data from the Cassandra database")
-	fs.IntVar(&queryTimeout, "queryTimeout", 11, "The number of seconds after which one Cassandra test query fails, 0 for no limit")
+	fs.IntVar(&queryTimeout, "queryTimeout", 11, "The number of seconds after which one Cassandra test query fails, at least 1")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
@@ -127,8 +127,12 @@ func (c *Config) validate() error {
 	if c.TLS.Enabled && !c.TLS.InsecureSkipVerify && (c.TLS.CAFile == "" || c.TLS.CertFile == "" || c.TLS.KeyFile == "") {
 		return errors.New("missing one of the required arguments -caPath, -crtPath, -keyPath")
 	}
-	if c.ShutdownTimeout < 0 || c.Timeout < 0 || c.QueryTimeout < 0 || c.RetryDelay < 0 {
-		return errors.New("the arguments -shutdownTimeout, -timeout, -queryTimeout, and -retryDelay must not be negative")
+	if c.ShutdownTimeout < 0 || c.Timeout < 0 || c.RetryDelay < 0 {
+		return errors.New("the arguments -shutdownTimeout, -timeout, and -retryDelay must not be negative")
+	}
+	// The driver uses one request timer for session setup and queries, so the query limit cannot be turned off.
+	if c.QueryTimeout < time.Second {
+		return errors.New("the argument -queryTimeout must be at least 1")
 	}
 	return nil
 }
