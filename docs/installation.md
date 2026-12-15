@@ -957,7 +957,6 @@ readinessProbe:
     - "-errors=5"
     - "-retries=5"
     - "-timeout=5"
-    - "-queryTimeout=11"
     - "-retryDelay=5"
     - "-shutdownTimeout=5"
     - "-servicePort=8080"

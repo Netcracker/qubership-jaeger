@@ -18,7 +18,8 @@ Probe is installed in Kubernetes as a sidecar for extending its probe.
 | `insecureSkipVerify`  | String | False     | `-`                    | Disabling host verification for TLS                                                           |
 | `retries`             | Int    | False     | `3`                    | The number of non-200 OpenSearch responses that count as one failed attempt                   |
 | `errors`              | Int    | False     | `3`                    | The number of failed attempts after which one check reports the storage as unhealthy          |
-| `timeout`             | Int    | False     | `5`                    | The number of seconds after which one attempt fails, `0` for no limit                         |
+| `timeout`             | Int    | False     | `5`                    | Seconds to connect to Cassandra or to wait for one OpenSearch attempt, `0` for no limit       |
+| `queryTimeout`        | Int    | False     | `11`                   | The number of seconds after which one Cassandra test query fails, `0` for no limit            |
 | `retryDelay`          | Int    | False     | `5`                    | The number of seconds between two attempts of one check                                       |
 | `storage`             | String | False     | `cassandra`            | The type of storage in the endpoint, possible values: `cassandra`, `opensearch`               |
 | `servicePort`         | Int    | False     | `8080`                 | The port for running liveness-probe container                                                 |
@@ -33,6 +34,17 @@ Example:
 ```shell
 /app/probe -storage=opensearch -host=http://opensearch.opensearch.svc:9200 -authSecretName=auth-secret
 ```
+
+## Cassandra timeouts
+
+`-timeout` limits the connection to Cassandra, and `-queryTimeout` limits each test query. In probe images up to
+and including `0.29.0`, `-timeout` limits both. These images do not support `-queryTimeout` and exit with
+`flag provided but not defined: -queryTimeout`.
+
+If you upgrade from `0.29.0` and set `-timeout`, check the query limit. The new default is 11 seconds:
+
+* If you used `-timeout` to limit the test query, set `-queryTimeout` to the same value.
+* If you used `-timeout=0` to remove the query limit, add `-queryTimeout=0`.
 
 ## HWE and Limits
 

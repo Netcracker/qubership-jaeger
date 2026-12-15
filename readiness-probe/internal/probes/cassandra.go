@@ -62,6 +62,9 @@ func newCassandraCluster(cfg *config.Config, creds Credentials) *gocql.ClusterCo
 	cluster.Port = cfg.Port
 	cluster.Keyspace = cfg.Keyspace
 	cluster.ConnectTimeout = cfg.Timeout
+	// The driver limits each request with its own timer, apart from the query context, so it must use the same limit.
+	// Zero turns the timer off.
+	cluster.Timeout = cfg.QueryTimeout
 	cluster.NumConns = 1
 	if cfg.TLS.Enabled {
 		if cfg.TLS.InsecureSkipVerify {

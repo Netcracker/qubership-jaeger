@@ -205,6 +205,25 @@ func TestNewCassandraClusterWithVerifiedTLS(t *testing.T) {
 	}
 }
 
+// The driver timer must follow -queryTimeout, also above its 11-second default and at zero,
+// while -timeout keeps limiting the connection.
+func TestNewCassandraClusterUsesQueryTimeout(t *testing.T) {
+	for _, queryTimeout := range []time.Duration{0, 20 * time.Second} {
+		cfg := cassandraTestConfig()
+		cfg.Timeout = 3 * time.Second
+		cfg.QueryTimeout = queryTimeout
+
+		cluster := newCassandraCluster(cfg, Credentials{})
+
+		if cluster.Timeout != queryTimeout {
+			t.Errorf("expected request timeout %s, got %s", queryTimeout, cluster.Timeout)
+		}
+		if cluster.ConnectTimeout != 3*time.Second {
+			t.Errorf("expected connect timeout 3s, got %s", cluster.ConnectTimeout)
+		}
+	}
+}
+
 func TestNewCassandraClusterWithInsecureTLS(t *testing.T) {
 	cfg := cassandraTestConfig()
 	cfg.TLS = config.TLS{Enabled: true, InsecureSkipVerify: true, CAFile: "ca.pem"}
