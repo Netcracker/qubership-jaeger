@@ -579,7 +579,7 @@ Image can be found from:
     {{- printf "%s" .Values.integrationTests.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=ghcr.io/netcracker/jaeger-integration-tests */ -}}
-    {{- print "ghcr.io/netcracker/jaeger-integration-tests:0.29.0" -}}
+    {{- print "ghcr.io/netcracker/jaeger-integration-tests:0.30.0" -}}
   {{- end -}}
 {{- end -}}
 
