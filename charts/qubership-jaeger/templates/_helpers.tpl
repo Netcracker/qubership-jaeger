@@ -622,7 +622,7 @@ Find a readiness-probe image in various places.
     {{- printf "%s" .Values.readinessProbe.image -}}
   {{- else -}}
     {{- /* # renovate: datasource=docker depName=ghcr.io/netcracker/jaeger-readiness-probe */ -}}
-    {{- print "ghcr.io/netcracker/jaeger-readiness-probe:0.29.0" -}}
+    {{- print "ghcr.io/netcracker/jaeger-readiness-probe:0.30.0" -}}
   {{- end -}}
 {{- end -}}
 
