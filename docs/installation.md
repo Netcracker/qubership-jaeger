@@ -456,7 +456,7 @@ jaeger:
 | ------------------------------- | ------- | --------- | ------------- | -------------------------------------------------------------------------------------- |
 | `storage.type`                  | string  | yes       | `cassandra`   | Type of storage, available values: `cassandra` and `elasticsearch`                     |
 | `serviceName`                   | string  | no        | jaeger        | Jaeger base deployment or service name                                                 |
-| `prometheusMonitoring`          | boolean | no        | true          | Install ServiceMonitors that allow Monitoring collect metrics from Jaeger's components |
+| `prometheusMonitoring`          | boolean | no        | true          | Install a PodMonitor to collect metrics from Jaeger components.                        |
 | `prometheusMonitoringDashboard` | boolean | no        | true          | Install the GrafanaDashboard that visualize metrics collect by Monitoring              |
 <!-- markdownlint-enable line-length -->
 
