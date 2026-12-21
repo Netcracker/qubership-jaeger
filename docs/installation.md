@@ -123,7 +123,6 @@ Ask an administrator to install the custom resource definitions (CRDs) for the m
 * `jaeger.prometheusMonitoringDashboard` requires `grafanadashboards.integreatly.org`.
 
 Both features are enabled by default. For a new installation, omit the rule for each feature you disable.
-If you disable a feature during an upgrade, keep its rule until Helm has deleted the corresponding resource.
 
 For optional components, grant `get`, `create`, `patch`, and `delete` only for the resources you enable.
 
@@ -132,9 +131,23 @@ For optional components, grant `get`, `create`, `patch`, and `delete` only for t
 * Certificate generation uses `cert-manager.io/issuers` and `cert-manager.io/certificates`.
 * Spark and OpenSearch maintenance tasks can create `batch/cronjobs`.
 
-If you enable integration tests, also grant the permissions in the test roles under
-`charts/qubership-jaeger/templates/integration-tests/`. These include permissions to modify workloads and their
-scale and status subresources. Keep them out of the installer role when tests are disabled.
+When you disable any feature during an upgrade, keep its permissions until you verify that Helm deleted its
+resources. For example, check that the old Ingress no longer exists before revoking Ingress access.
+Helm can report a successful upgrade even if it lacks permission to read and delete the old resource.
+
+When `integrationTests.install=true`, grant the installer only the additional permissions required by the test Roles
+that Helm renders from `charts/qubership-jaeger/templates/integration-tests/`.
+
+* With `integrationTests.serviceAccount.create=true`, Helm creates a Role that can modify and scale workloads.
+  This Role also grants access to status subresources even if status writing is disabled.
+* With `integrationTests.serviceAccount.create=false`, Helm reuses the service account named in
+  `integrationTests.serviceAccount.name` and skips the workload Role. Provision the account and its workload
+  permissions separately.
+* Helm creates the `tracing-tests-write-status` Role only when `integrationTests.statusWriting.enabled=true`,
+  regardless of the service account setting. The example already grants `get` and `patch` on `deployments/status`
+  and `daemonsets/status`.
+
+The status provisioner has its own Role controlled by `statusProvisioner.install`, independent of the test settings.
 
 For Kubernetes 1.25+, it is recommended to deploy Jaeger using `baseline` PSS. Before deploying please make sure
 that your namespace has the following labels:
