@@ -65,22 +65,89 @@ configuring any of them fails the rendering. See the [OpenSearch examples](examp
 
 ### Kubernetes
 
-To deploy Jaeger in the Kubernetes/OpenShift you must have at least a namespace admin role.
-You should have at least permissions like the following:
+The following Role lets a user or service account install, upgrade, and uninstall Jaeger in one namespace with
+Helm 3 and `--wait`. The example assumes Cassandra, the default monitoring settings, and the status provisioner.
+Configure [Cassandra storage](#cassandra-storage) before installing Jaeger.
+
+Use a dedicated namespace because the installer can read all Secrets in it. Ask an administrator to create the
+namespace, replace `<jaeger-namespace>` in the example, and bind the Role to the installer with a RoleBinding.
+Run Helm with `--namespace <jaeger-namespace>` and omit `--create-namespace`.
 
 ```yaml
+apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-apiVersion: rbac.authorization.k8s.io/v1beta1
 metadata:
   namespace: <jaeger-namespace>
   name: deploy-user-role
 rules:
-- apiGroups: ["*"]
-  resources: ["*"]
-  verbs: ["*"]
+  - apiGroups: [""]
+    resources: ["configmaps", "serviceaccounts", "services"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["list"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/status", "daemonsets/status"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs/status"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["podmonitors"]
+    verbs: ["get", "create", "patch", "delete"]
+  - apiGroups: ["integreatly.org"]
+    resources: ["grafanadashboards"]
+    verbs: ["get", "create", "patch", "delete"]
 ```
 
-**Note:** It's not a role that you have to create. It's just an example with a minimal list of permissions.
+Helm stores release history in Secrets and checks ReplicaSets while waiting for Deployments. Kubernetes also checks
+that the installer holds the permissions it grants through the chart's roles and role bindings. The collector and
+query roles read Secrets. The status provisioner runs after installation and upgrade, even when integration tests
+are disabled. Its role reads and patches the status subresources listed above.
+
+Ask an administrator to install the custom resource definitions (CRDs) for the monitoring features you enable.
+
+* `jaeger.prometheusMonitoring` requires `podmonitors.monitoring.coreos.com`.
+* `jaeger.prometheusMonitoringDashboard` requires `grafanadashboards.integreatly.org`.
+
+Both features are enabled by default. For a new installation, omit the rule for each feature you disable.
+
+For optional components, grant `get`, `create`, `patch`, and `delete` only for the resources you enable.
+
+* Ingress uses `networking.k8s.io/ingresses`. OpenShift routes use `route.openshift.io/routes`.
+* Gateway API uses `gateway.networking.k8s.io/httproutes` and `gateway.networking.k8s.io/grpcroutes`.
+* Certificate generation uses `cert-manager.io/issuers` and `cert-manager.io/certificates`.
+* Spark and OpenSearch maintenance tasks can create `batch/cronjobs`.
+
+When you disable any feature during an upgrade, keep its permissions until you verify that Helm deleted its
+resources. For example, check that the old Ingress no longer exists before revoking Ingress access.
+Helm can report a successful upgrade even if it lacks permission to read and delete the old resource.
+
+When `integrationTests.install=true`, grant the installer only the additional permissions required by the test Roles
+that Helm renders from `charts/qubership-jaeger/templates/integration-tests/`.
+
+* With `integrationTests.serviceAccount.create=true`, Helm creates a Role that can modify and scale workloads.
+  This Role also grants access to status subresources even if status writing is disabled.
+* With `integrationTests.serviceAccount.create=false`, Helm reuses the service account named in
+  `integrationTests.serviceAccount.name` and skips the workload Role. Provision the account and its workload
+  permissions separately.
+* Helm creates the `tracing-tests-write-status` Role only when `integrationTests.statusWriting.enabled=true`,
+  regardless of the service account setting. The example already grants `get` and `patch` on `deployments/status`
+  and `daemonsets/status`.
+
+The status provisioner has its own Role controlled by `statusProvisioner.install`, independent of the test settings.
 
 For Kubernetes 1.25+, it is recommended to deploy Jaeger using `baseline` PSS. Before deploying please make sure
 that your namespace has the following labels:
@@ -389,7 +456,7 @@ jaeger:
 | ------------------------------- | ------- | --------- | ------------- | -------------------------------------------------------------------------------------- |
 | `storage.type`                  | string  | yes       | `cassandra`   | Type of storage, available values: `cassandra` and `elasticsearch`                     |
 | `serviceName`                   | string  | no        | jaeger        | Jaeger base deployment or service name                                                 |
-| `prometheusMonitoring`          | boolean | no        | true          | Install ServiceMonitors that allow Monitoring collect metrics from Jaeger's components |
+| `prometheusMonitoring`          | boolean | no        | true          | Install a PodMonitor to collect metrics from Jaeger components.                        |
 | `prometheusMonitoringDashboard` | boolean | no        | true          | Install the GrafanaDashboard that visualize metrics collect by Monitoring              |
 <!-- markdownlint-enable line-length -->
 
